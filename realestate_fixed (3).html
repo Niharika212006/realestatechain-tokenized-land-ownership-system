@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RealEstateChain: Tokenized Land Ownership System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/web3@latest/dist/web3.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f5f5f5; }
+        #map { height: 500px; width: 100%; margin: 20px 0; border: 2px solid #ddd; border-radius: 5px; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 20px; }
+        .section { margin-bottom: 30px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; margin-right: 10px; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        #token-info { background: #f8f9fa; padding: 15px; border-radius: 5px; }
+        .contact-section { background: #e7f3ff; padding: 15px; margin-top: 15px; border-radius: 5px; border-left: 4px solid #007bff; }
+        .contact-info { margin: 5px 0; color: #333; }
+        .contact-info a { color: #007bff; text-decoration: none; }
+        .contact-info a:hover { text-decoration: underline; }
+        .contact-btn { background: #28a745; margin-top: 10px; }
+        .contact-btn:hover { background: #218838; }
+        #valuation { margin-top: 20px; }
+        #login-section { background: #f0f0f0; padding: 20px; border-radius: 5px; margin-bottom: 30px; text-align: center; }
+        #admin-login, #user-login { display: none; background: #e9ecef; padding: 20px; border-radius: 5px; margin-bottom: 30px; text-align: center; }
+        input { padding: 8px; margin-right: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        #main-content { display: none; }
+        .error { color: red; font-size: 14px; }
+        .success { color: green; font-size: 14px; }
+        .info { color: #0066cc; font-size: 14px; }
+        #wallet-section { background: #fff3cd; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+        .wallet-info { font-weight: bold; color: #856404; }
+        .blockchain-status { padding: 10px; background: #d4edda; color: #155724; border-radius: 4px; margin: 10px 0; }
+        .tx-hash { font-size: 12px; word-break: break-all; color: #0066cc; }
+        h1 { color: #333; }
+        h2 { color: #555; border-bottom: 2px solid #007bff; padding-bottom: 10px; }
+        .loading { display: none; color: #007bff; font-style: italic; }
+        .metamask-install { background: #ff6b6b; color: white; padding: 15px; border-radius: 5px; margin-top: 10px; }
+        .metamask-install a { color: white; text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 RealEstateChain - Blockchain Powered</h1>
+        
+        <div id="login-section" class="section">
+            <h3>Choose Login Type</h3>
+            <button id="admin-btn">Admin Login</button>
+            <button id="user-btn">User Login</button>
+        </div>
+        
+        <div id="admin-login" class="section">
+            <h2>Admin Login</h2>
+            <input type="text" id="admin-username" placeholder="Username" required>
+            <input type="password" id="admin-password" placeholder="Password" required>
+            <button id="admin-login-btn">Login</button>
+            <p id="admin-login-status" class="error"></p>
+        </div>
+        
+        <div id="user-login" class="section">
+            <h2>User Login</h2>
+            <input type="text" id="user-username" placeholder="Username" required>
+            <input type="password" id="user-password" placeholder="Password" required>
+            <button id="user-login-btn">Login</button>
+            <p id="user-login-status" class="error"></p>
+        </div>
+        
+        <div id="main-content">
+            <div id="wallet-section" class="section">
+                <h3>🔗 Blockchain Wallet Connection</h3>
+                <p class="wallet-info" id="wallet-status">Checking for MetaMask...</p>
+                <button id="connect-wallet-btn">Connect MetaMask Wallet</button>
+                <button id="mock-mode-btn" style="background: #6c757d;">Use Mock Mode (No Wallet)</button>
+                <p id="wallet-address" class="info"></p>
+                <p id="network-info" class="info"></p>
+                <div id="metamask-install-notice" style="display: none;" class="metamask-install">
+                    <strong>⚠️ MetaMask Not Detected!</strong><br>
+                    Please install MetaMask browser extension to use real blockchain features.<br>
+                    <a href="https://metamask.io/download/" target="_blank">Download MetaMask</a><br>
+                    Or click "Use Mock Mode" to continue with simulated blockchain.
+                </div>
+            </div>
+
+            <div id="blockchain-info" class="section">
+                <h3>📊 Blockchain Status</h3>
+                <p><strong>Smart Contract:</strong> <span id="contract-address">Not Deployed</span></p>
+                <p><strong>Network:</strong> <span id="current-network">Not Connected</span></p>
+                <p><strong>Total Tokens Minted:</strong> <span id="total-tokens">0</span></p>
+                <p><strong>Mode:</strong> <span id="blockchain-mode">Detecting...</span></p>
+            </div>
+            
+            <div id="admin-section" class="section">
+                <h2>🔧 Admin Panel: Mint New NFT Token</h2>
+                <input type="text" id="new-plot-name" placeholder="Plot Name" required>
+                <input type="number" id="new-plot-lat" placeholder="Latitude (e.g., 19.0760)" step="0.0001" required>
+                <input type="number" id="new-plot-lng" placeholder="Longitude (e.g., 72.8777)" step="0.0001" required>
+                <input type="number" id="new-plot-area" placeholder="Area (sq ft)" required>
+                <input type="text" id="new-plot-location" placeholder="Location (e.g., Mumbai)" required>
+                <input type="text" id="new-plot-owner" placeholder="Owner Wallet Address (0x...)" required>
+                <br><br>
+                <h3>Owner Contact Information</h3>
+                <input type="text" id="new-plot-owner-name" placeholder="Owner Full Name" required>
+                <input type="email" id="new-plot-owner-email" placeholder="Owner Email" required>
+                <input type="tel" id="new-plot-owner-phone" placeholder="Owner Phone (e.g., +91-9876543210)" required>
+                <br><br>
+                <button id="add-plot-btn">Mint NFT on Blockchain</button>
+                <p class="loading" id="mint-loading">⏳ Minting NFT on blockchain...</p>
+                <p id="add-status"></p>
+            </div>
+            
+            <div class="section">
+                <h2>🗺️ Map-Based Visualization</h2>
+                <div id="map"></div>
+            </div>
+            
+            <div class="section">
+                <h2>🏷️ NFT Token Details</h2>
+                <div id="token-info">
+                    <p><strong>Selected Plot:</strong> None</p>
+                    <p><strong>Token ID:</strong> N/A</p>
+                    <p><strong>Owner:</strong> N/A</p>
+                    <p><strong>Area:</strong> N/A sq ft</p>
+                    <p><strong>Location:</strong> N/A</p>
+                    <p><strong>Blockchain TX:</strong> N/A</p>
+                </div>
+                <button id="transfer-btn" disabled>Transfer Token (Blockchain)</button>
+                <input type="text" id="new-owner" placeholder="Enter new owner wallet address (0x...)" required>
+                <p class="loading" id="transfer-loading">⏳ Processing blockchain transaction...</p>
+                <p id="transfer-status"></p>
+            </div>
+            
+            <div class="section">
+                <h2>💰 AI-Powered Valuation Tools</h2>
+                <input type="number" id="area" placeholder="Area (sq ft)" required>
+                <input type="number" id="location-value" placeholder="Location Factor (1-10)" min="1" max="10" required>
+                <button id="valuate-btn">Calculate Value</button>
+                <p id="valuation-result"></p>
+            </div>
+
+            <div class="section">
+                <h2>📜 Recent Blockchain Transactions</h2>
+                <div id="transaction-history"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mock users for security (basic auth simulation)
+        const users = {
+            admin: { password: 'adminpass', role: 'admin' },
+            user: { password: 'userpass', role: 'user' }
+        };
+        let currentUser = null;
+        let map = null;
+        let markersLayer = L.layerGroup();
+        let web3;
+        let contract;
+        let userAccount;
+        let transactionHistory = [];
+        let isMockMode = false;
+        let isMetaMaskAvailable = false;
+
+        // Smart Contract ABI (ERC-721 NFT for Real Estate)
+        const contractABI = [
+            {
+                "inputs": [{"internalType": "address", "name": "to", "type": "address"}, {"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "mint",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "address", "name": "from", "type": "address"}, {"internalType": "address", "name": "to", "type": "address"}, {"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "transferFrom",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [{"internalType": "uint256", "name": "tokenId", "type": "uint256"}],
+                "name": "ownerOf",
+                "outputs": [{"internalType": "address", "name": "", "type": "address"}],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "totalSupply",
+                "outputs": [{"internalType": "uint256", "name": "", "type": "uint256"}],
+                "stateMutability": "view",
+                "type": "function"
+            }
+        ];
+
+        // Mock contract address (in production, deploy actual contract)
+        const contractAddress = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb4";
+
+        // Show login forms
+        document.getElementById('admin-btn').addEventListener('click', () => {
+            document.getElementById('admin-login').style.display = 'block';
+            document.getElementById('user-login').style.display = 'none';
+            document.getElementById('login-section').style.display = 'none';
+        });
+
+        document.getElementById('user-btn').addEventListener('click', () => {
+            document.getElementById('user-login').style.display = 'block';
+            document.getElementById('admin-login').style.display = 'none';
+            document.getElementById('login-section').style.display = 'none';
+        });
+
+        // Admin login functionality
+        document.getElementById('admin-login-btn').addEventListener('click', () => {
+            const username = document.getElementById('admin-username').value;
+            const password = document.getElementById('admin-password').value;
+            if (users[username] && users[username].password === password && users[username].role === 'admin') {
+                currentUser = users[username];
+                document.getElementById('admin-login-status').textContent = '';
+                document.getElementById('admin-login').style.display = 'none';
+                document.getElementById('main-content').style.display = 'block';
+                document.getElementById('admin-section').style.display = 'block';
+                initializeMap();
+                initializeBlockchain();
+            } else {
+                document.getElementById('admin-login-status').textContent = 'Invalid admin credentials';
+            }
+        });
+
+        // User login functionality
+        document.getElementById('user-login-btn').addEventListener('click', () => {
+            const username = document.getElementById('user-username').value;
+            const password = document.getElementById('user-password').value;
+            if (users[username] && users[username].password === password && users[username].role === 'user') {
+                currentUser = users[username];
+                document.getElementById('user-login-status').textContent = '';
+                document.getElementById('user-login').style.display = 'none';
+                document.getElementById('main-content').style.display = 'block';
+                document.getElementById('admin-section').style.display = 'none';
+                initializeMap();
+                initializeBlockchain();
+            } else {
+                document.getElementById('user-login-status').textContent = 'Invalid user credentials';
+            }
+        });
+
+        // Mock data for land plots with contact details
+        let plots = [
+            { id: 1, lat: 19.0760, lng: 72.8777, name: 'Nariman Point', area: 5000, owner: '0x123...abc', location: 'Mumbai', txHash: '0xabc123...', ownerName: 'Rajesh Kumar', ownerEmail: 'rajesh.kumar@example.com', ownerPhone: '+91-9876543210' },
+            { id: 2, lat: 28.7041, lng: 77.1025, name: 'Connaught Place', area: 3000, owner: '0x456...def', location: 'New Delhi', txHash: '0xdef456...', ownerName: 'Priya Sharma', ownerEmail: 'priya.sharma@example.com', ownerPhone: '+91-9876543211' },
+            { id: 3, lat: 12.9716, lng: 77.5946, name: 'MG Road', area: 4000, owner: '0x789...ghi', location: 'Bengaluru', txHash: '0xghi789...', ownerName: 'Amit Patel', ownerEmail: 'amit.patel@example.com', ownerPhone: '+91-9876543212' },
+            { id: 4, lat: 13.0827, lng: 80.2707, name: 'Anna Salai', area: 4500, owner: '0x101...jkl', location: 'Chennai', txHash: '0xjkl101...', ownerName: 'Lakshmi Iyer', ownerEmail: 'lakshmi.iyer@example.com', ownerPhone: '+91-9876543213' },
+            { id: 5, lat: 22.5726, lng: 88.3639, name: 'Park Street', area: 3500, owner: '0x112...mno', location: 'Kolkata', txHash: '0xmno112...', ownerName: 'Sanjay Das', ownerEmail: 'sanjay.das@example.com', ownerPhone: '+91-9876543214' }
+        ];
+        let nextId = 6;
+
+        // Check if MetaMask is available
+        function checkMetaMask() {
+            // Check multiple ways to detect MetaMask
+            if (typeof window.ethereum !== 'undefined') {
+                isMetaMaskAvailable = true;
+                return true;
+            }
+            if (typeof window.web3 !== 'undefined') {
+                isMetaMaskAvailable = true;
+                return true;
+            }
+            return false;
+        }
+
+        // Initialize blockchain with better detection
+        async function initializeBlockchain() {
+            // Wait a bit for MetaMask to inject
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            if (checkMetaMask()) {
+                try {
+                    web3 = new Web3(window.ethereum);
+                    document.getElementById('wallet-status').textContent = '✅ MetaMask Detected! Click "Connect Wallet" to proceed.';
+                    document.getElementById('contract-address').textContent = contractAddress;
+                    document.getElementById('blockchain-mode').textContent = 'MetaMask Available';
+                    document.getElementById('connect-wallet-btn').disabled = false;
+                    updateBlockchainInfo();
+                } catch (error) {
+                    console.error('Error initializing Web3:', error);
+                    document.getElementById('wallet-status').textContent = 'Error: ' + error.message;
+                    showMetaMaskInstallNotice();
+                }
+            } else {
+                document.getElementById('wallet-status').textContent = '⚠️ MetaMask not detected. Click "Use Mock Mode" to continue.';
+                document.getElementById('blockchain-mode').textContent = 'MetaMask Not Found';
+                document.getElementById('connect-wallet-btn').disabled = true;
+                showMetaMaskInstallNotice();
+                // Initialize mock mode automatically
+                enableMockMode();
+            }
+        }
+
+        function showMetaMaskInstallNotice() {
+            document.getElementById('metamask-install-notice').style.display = 'block';
+        }
+
+        function enableMockMode() {
+            isMockMode = true;
+            web3 = new Web3('https://polygon-mumbai.g.alchemy.com/v2/demo');
+            document.getElementById('blockchain-mode').textContent = 'Mock Mode (Simulated)';
+            document.getElementById('contract-address').textContent = contractAddress + ' (Mock)';
+            document.getElementById('current-network').textContent = 'Mock Network';
+            updateBlockchainInfo();
+        }
+
+        // Mock mode button
+        document.getElementById('mock-mode-btn').addEventListener('click', () => {
+            enableMockMode();
+            document.getElementById('wallet-status').textContent = '🔧 Mock Mode Enabled - Using simulated blockchain';
+            document.getElementById('wallet-address').textContent = 'Address: 0xMock...Address (Simulated)';
+            document.getElementById('network-info').textContent = 'Network: Mock Blockchain (Testing)';
+            userAccount = '0xMockUserAddress1234567890123456789012345678';
+        });
+
+        // Connect wallet with better error handling
+        document.getElementById('connect-wallet-btn').addEventListener('click', async () => {
+            if (!checkMetaMask()) {
+                alert('MetaMask is not installed!\n\nPlease:\n1. Install MetaMask extension from metamask.io\n2. Refresh this page\n3. Or click "Use Mock Mode" to continue without a wallet');
+                showMetaMaskInstallNotice();
+                return;
+            }
+
+            try {
+                // Request account access
+                const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                userAccount = accounts[0];
+                document.getElementById('wallet-status').textContent = '✅ Wallet Connected Successfully!';
+                document.getElementById('wallet-address').textContent = `Address: ${userAccount}`;
+                
+                const networkId = await web3.eth.net.getId();
+                const networkName = getNetworkName(networkId);
+                document.getElementById('network-info').textContent = `Network: ${networkName} (${networkId})`;
+                document.getElementById('current-network').textContent = networkName;
+                document.getElementById('blockchain-mode').textContent = 'Real Blockchain (MetaMask)';
+                
+                contract = new web3.eth.Contract(contractABI, contractAddress);
+                isMockMode = false;
+                updateBlockchainInfo();
+
+                // Hide install notice
+                document.getElementById('metamask-install-notice').style.display = 'none';
+            } catch (error) {
+                console.error('Error connecting wallet:', error);
+                if (error.code === 4001) {
+                    document.getElementById('wallet-status').textContent = '❌ Connection rejected by user';
+                } else {
+                    document.getElementById('wallet-status').textContent = '❌ Connection failed: ' + error.message;
+                }
+            }
+        });
+
+        function getNetworkName(networkId) {
+            const networks = {
+                1: 'Ethereum Mainnet',
+                137: 'Polygon Mainnet',
+                80001: 'Polygon Mumbai Testnet',
+                5: 'Goerli Testnet',
+                11155111: 'Sepolia Testnet'
+            };
+            return networks[networkId] || `Network ${networkId}`;
+        }
+
+        async function updateBlockchainInfo() {
+            document.getElementById('total-tokens').textContent = plots.length;
+        }
+
+        // Initialize map function
+        function initializeMap() {
+            if (map !== null) return;
+            
+            setTimeout(() => {
+                map = L.map('map').setView([20.5937, 78.9629], 5);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                    maxZoom: 18
+                }).addTo(map);
+                
+                markersLayer.addTo(map);
+                addMarkers();
+                
+                setTimeout(() => {
+                    map.invalidateSize();
+                }, 100);
+            }, 100);
+        }
+
+        // Function to add markers
+        function addMarkers() {
+            markersLayer.clearLayers();
+            plots.forEach(plot => {
+                const marker = L.marker([plot.lat, plot.lng]);
+                marker.bindPopup(`
+                    <b>${plot.name}</b><br>
+                    ${plot.location}<br>
+                    Area: ${plot.area} sq ft<br>
+                    Owner: ${plot.owner}<br>
+                    Contact: ${plot.ownerName || 'N/A'}<br>
+                    TX: ${plot.txHash || 'N/A'}
+                `);
+                marker.on('click', () => {
+                    selectPlot(plot);
+                    map.setView([plot.lat, plot.lng], 12);
+                });
+                markersLayer.addLayer(marker);
+            });
+        }
+
+        // Select plot function
+        let selectedPlot = null;
+        function selectPlot(plot) {
+            selectedPlot = plot;
+            let contactInfo = '';
+            if (plot.ownerName || plot.ownerEmail || plot.ownerPhone) {
+                contactInfo = `
+                    <div class="contact-section">
+                        <h3 style="margin-top: 0; color: #007bff;">📞 Owner Contact Information</h3>
+                        <p class="contact-info"><strong>Name:</strong> ${plot.ownerName || 'Not Available'}</p>
+                        <p class="contact-info"><strong>Email:</strong> ${plot.ownerEmail ? `<a href="mailto:${plot.ownerEmail}">${plot.ownerEmail}</a>` : 'Not Available'}</p>
+                        <p class="contact-info"><strong>Phone:</strong> ${plot.ownerPhone ? `<a href="tel:${plot.ownerPhone}">${plot.ownerPhone}</a>` : 'Not Available'}</p>
+                        ${plot.ownerEmail ? `<button class="contact-btn" onclick="sendEmail('${plot.ownerEmail}', '${plot.name}')">✉️ Send Email</button>` : ''}
+                        ${plot.ownerPhone ? `<button class="contact-btn" onclick="callOwner('${plot.ownerPhone}')">📱 Call Owner</button>` : ''}
+                    </div>
+                `;
+            }
+            
+            document.getElementById('token-info').innerHTML = `
+                <p><strong>Selected Plot:</strong> ${plot.name}</p>
+                <p><strong>Token ID:</strong> ${plot.id}</p>
+                <p><strong>Owner:</strong> ${plot.owner}</p>
+                <p><strong>Area:</strong> ${plot.area} sq ft</p>
+                <p><strong>Location:</strong> ${plot.location}</p>
+                <p><strong>Blockchain TX:</strong> <span class="tx-hash">${plot.txHash || 'N/A'}</span></p>
+                ${contactInfo}
+            `;
+            document.getElementById('transfer-btn').disabled = false;
+        }
+
+        // Contact functions
+        function sendEmail(email, plotName) {
+            const subject = encodeURIComponent(`Inquiry about ${plotName} Property`);
+            const body = encodeURIComponent(`Hello,\n\nI am interested in learning more about the ${plotName} property listed on RealEstateChain.\n\nCould you please provide more details?\n\nThank you.`);
+            window.open(`mailto:${email}?subject=${subject}&body=${body}`, '_blank');
+        }
+
+        function callOwner(phone) {
+            window.open(`tel:${phone}`, '_self');
+        }
+
+        // Transfer button with blockchain
+        document.getElementById('transfer-btn').addEventListener('click', async () => {
+            if (!selectedPlot || !currentUser) return;
+            const newOwner = document.getElementById('new-owner').value;
+            if (!newOwner.match(/^0x[a-fA-F0-9]{40}$/)) {
+                document.getElementById('transfer-status').textContent = 'Invalid Ethereum address';
+                document.getElementById('transfer-status').className = 'error';
+                return;
+            }
+
+            document.getElementById('transfer-loading').style.display = 'block';
+            document.getElementById('transfer-status').textContent = '';
+
+            try {
+                if (contract && userAccount && !isMockMode) {
+                    // Real blockchain transaction
+                    const receipt = await contract.methods.transferFrom(userAccount, newOwner, selectedPlot.id)
+                        .send({ from: userAccount });
+                    
+                    selectedPlot.owner = newOwner;
+                    selectedPlot.txHash = receipt.transactionHash;
+                    
+                    document.getElementById('transfer-status').textContent = `✅ Token ${selectedPlot.id} transferred successfully!`;
+                    document.getElementById('transfer-status').className = 'success';
+                    
+                    addTransaction('Transfer', `Token #${selectedPlot.id}`, receipt.transactionHash);
+                } else {
+                    // Mock transaction
+                    await simulateBlockchainDelay();
+                    const mockTxHash = '0x' + Math.random().toString(16).substr(2, 64);
+                    selectedPlot.owner = newOwner;
+                    selectedPlot.txHash = mockTxHash;
+                    
+                    document.getElementById('transfer-status').textContent = `✅ Token ${selectedPlot.id} transferred! (Mock Mode)`;
+                    document.getElementById('transfer-status').className = 'success';
+                    
+                    addTransaction('Transfer', `Token #${selectedPlot.id}`, mockTxHash);
+                }
+                
+                selectPlot(selectedPlot);
+                addMarkers();
+                updateBlockchainInfo();
+            } catch (error) {
+                console.error('Transfer error:', error);
+                document.getElementById('transfer-status').textContent = '❌ Transfer failed: ' + error.message;
+                document.getElementById('transfer-status').className = 'error';
+            } finally {
+                document.getElementById('transfer-loading').style.display = 'none';
+            }
+        });
+
+        // Admin add plot with blockchain minting
+        document.getElementById('add-plot-btn').addEventListener('click', async () => {
+            if (currentUser.role !== 'admin') return;
+            
+            const name = document.getElementById('new-plot-name').value;
+            const lat = parseFloat(document.getElementById('new-plot-lat').value);
+            const lng = parseFloat(document.getElementById('new-plot-lng').value);
+            const area = parseInt(document.getElementById('new-plot-area').value);
+            const location = document.getElementById('new-plot-location').value;
+            const owner = document.getElementById('new-plot-owner').value;
+            const ownerName = document.getElementById('new-plot-owner-name').value;
+            const ownerEmail = document.getElementById('new-plot-owner-email').value;
+            const ownerPhone = document.getElementById('new-plot-owner-phone').value;
+            
+            if (!name || isNaN(lat) || isNaN(lng) || isNaN(area) || !location || !owner || !owner.match(/^0x[a-fA-F0-9]{40}$/)) {
+                document.getElementById('add-status').textContent = '❌ Invalid input or address';
+                document.getElementById('add-status').className = 'error';
+                return;
+            }
+
+            if (!ownerName || !ownerEmail || !ownerPhone) {
+                document.getElementById('add-status').textContent = '❌ Please provide all owner contact details';
+                document.getElementById('add-status').className = 'error';
+                return;
+            }
+
+            document.getElementById('mint-loading').style.display = 'block';
+            document.getElementById('add-status').textContent = '';
+
+            try {
+                let txHash;
+                if (contract && userAccount && !isMockMode) {
+                    // Real blockchain minting
+                    const receipt = await contract.methods.mint(owner, nextId)
+                        .send({ from: userAccount });
+                    txHash = receipt.transactionHash;
+                } else {
+                    // Mock minting
+                    await simulateBlockchainDelay();
+                    txHash = '0x' + Math.random().toString(16).substr(2, 64);
+                }
+
+                const newPlot = { id: nextId++, lat, lng, name, area, owner, location, txHash, ownerName, ownerEmail, ownerPhone };
+                plots.push(newPlot);
+                addMarkers();
+                map.setView([lat, lng], 12);
+                
+                const mode = isMockMode ? ' (Mock Mode)' : '';
+                document.getElementById('add-status').textContent = `✅ NFT Minted! Plot "${name}" added successfully!${mode}`;
+                document.getElementById('add-status').className = 'success';
+                
+                addTransaction('Mint', name, txHash);
+                updateBlockchainInfo();
+                
+                // Clear form
+                document.getElementById('new-plot-name').value = '';
+                document.getElementById('new-plot-lat').value = '';
+                document.getElementById('new-plot-lng').value = '';
+                document.getElementById('new-plot-area').value = '';
+                document.getElementById('new-plot-location').value = '';
+                document.getElementById('new-plot-owner').value = '';
+                document.getElementById('new-plot-owner-name').value = '';
+                document.getElementById('new-plot-owner-email').value = '';
+                document.getElementById('new-plot-owner-phone').value = '';
+            } catch (error) {
+                console.error('Minting error:', error);
+                document.getElementById('add-status').textContent = '❌ Minting failed: ' + error.message;
+                document.getElementById('add-status').className = 'error';
+            } finally {
+                document.getElementById('mint-loading').style.display = 'none';
+            }
+        });
+
+        // Valuation tool
+        document.getElementById('valuate-btn').addEventListener('click', () => {
+            const area = parseFloat(document.getElementById('area').value);
+            const locFactor = parseFloat(document.getElementById('location-value').value);
+            if (isNaN(area) || isNaN(locFactor) || locFactor < 1 || locFactor > 10) {
+                document.getElementById('valuation-result').textContent = 'Enter valid numbers (Location Factor: 1-10)';
+                document.getElementById('valuation-result').className = 'error';
+                return;
+            }
+            const value = area * locFactor * 500;
+            document.getElementById('valuation-result').textContent = `💰 Estimated Value: ₹${value.toLocaleString('en-IN')}`;
+            document.getElementById('valuation-result').className = 'success';
+        });
+
+        // Add transaction to history
+        function addTransaction(type, details, txHash) {
+            const tx = {
+                type,
+                details,
+                txHash: txHash.substring(0, 20) + '...',
+                timestamp: new Date().toLocaleString()
+            };
+            transactionHistory.unshift(tx);
+            updateTransactionHistory();
+        }
+
+        function updateTransactionHistory() {
+            const historyDiv = document.getElementById('transaction-history');
+            if (transactionHistory.length === 0) {
+                historyDiv.innerHTML = '<p>No transactions yet.</p>';
+                return;
+            }
+            let html = '<div style="max-height: 300px; overflow-y: auto;">';
+            transactionHistory.slice(0, 10).forEach(tx => {
+                html += `
+                    <div class="blockchain-status" style="margin: 5px 0;">
+                        <strong>${tx.type}:</strong> ${tx.details}<br>
+                        <small>TX: ${tx.txHash}</small><br>
+                        <small>${tx.timestamp}</small>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            historyDiv.innerHTML = html;
+        }
+
+        function simulateBlockchainDelay() {
+            return new Promise(resolve => setTimeout(resolve, 2000));
+        }
+
+        // Initialize transaction history
+        updateTransactionHistory();
+    </script>
+</body>
+</html>
