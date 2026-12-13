@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BhoomiChain India — Tokenized Land Registry & Fractional Real Estate Exchange (INR)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div>
+          <h1>BhoomiChain India</h1>
+          <p class="brand-sub">Sovereign Tokenized Land Registry, Smart Escrow &amp; Fractional Exchange (INR)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="wallet-pill" id="web3-pill">
+          <span id="web3-status-text">Ledger: Local EVM-L2</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="connect-metamask-btn">Connect MetaMask</button>
+        </div>
+
+        <div class="wallet-pill" id="user-wallet-pill" hidden>
+          <span class="role-badge" id="user-role-badge">USER</span>
+          <span id="user-name-label">Guest</span>
+          <strong id="user-inr-balance">₹0</strong>
+          <button type="button" class="btn btn-ghost btn-sm" id="open-topup-btn">+ Add INR</button>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-sm" id="open-auth-btn">Sign In / Switch Role</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="logout-btn" hidden>Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="primary-nav" aria-label="Platform Sections">
+    <ul class="nav-list" role="tablist">
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="true" aria-controls="panel-registry" id="tab-registry">🗺️ Land Registry &amp; Map</button></li>
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-fractional" id="tab-fractional">📈 Fractional Exchange (INR)</button></li>
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-escrow" id="tab-escrow">⚖️ Smart Escrow &amp; Stamp Duty</button></li>
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-valuation" id="tab-valuation">💰 AI Valuation &amp; EMI (INR)</button></li>
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-ledger" id="tab-ledger">⛓️ Cryptographic Ledger</button></li>
+      <li><button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="panel-mint" id="tab-mint" hidden>🏛️ Registrar Mint Console</button></li>
+    </ul>
+  </nav>
+
+  <main class="main-shell">
+    <!-- Live KPI Overview -->
+    <section class="kpi-grid" aria-label="Platform Telemetry in INR">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Tokenized Land Value</span>
+        <span class="kpi-value" id="kpi-total-value">₹0</span>
+        <span class="kpi-meta" id="kpi-parcel-count">0 Registered NFTs</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Settled Ledger Volume</span>
+        <span class="kpi-value" id="kpi-settled-volume">₹0</span>
+        <span class="kpi-meta">Transfers, Escrows &amp; Fractional Trades</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Fractional Liquidity Pools</span>
+        <span class="kpi-value" id="kpi-fractional-count">0</span>
+        <span class="kpi-meta">SM-REIT Style Micro-Ownership Assets</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Chain Integrity &amp; Liens</span>
+        <span class="kpi-value" id="kpi-chain-status">Verifying...</span>
+        <span class="kpi-meta" id="kpi-encumbered-count">0 Encumbered Parcels</span>
+      </article>
+    </section>
+
+    <!-- PANEL 1: Land Registry & Geospatial Map -->
+    <section id="panel-registry" class="tab-panel" role="tabpanel" aria-labelledby="tab-registry">
+      <div class="registry-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>Geospatial Bhu-Naksha Parcel Registry</h2>
+            <div class="btn-group">
+              <button type="button" class="btn btn-secondary btn-sm" id="reset-map-btn">Reset India View</button>
+            </div>
+          </div>
+
+          <search>
+            <form id="filter-form" class="filter-bar">
+              <div class="field-inline">
+                <label for="filter-query">Search Parcel / Survey No.</label>
+                <input type="search" id="filter-query" name="q" placeholder="e.g. CTS-1842, Mumbai, Indiranagar">
+              </div>
+              <div class="field-inline">
+                <label for="filter-city">City</label>
+                <select id="filter-city" name="city">
+                  <option value="ALL">All Indian Cities</option>
+                  <option value="Mumbai">Mumbai</option>
+                  <option value="New Delhi">New Delhi</option>
+                  <option value="Bengaluru">Bengaluru</option>
+                  <option value="Hyderabad">Hyderabad</option>
+                  <option value="Chennai">Chennai</option>
+                  <option value="Kolkata">Kolkata</option>
+                </select>
+              </div>
+              <div class="checkbox-row">
+                <input type="checkbox" id="filter-clean" name="cleanOnly">
+                <label for="filter-clean">Clean EC Only</label>
+              </div>
+              <div class="checkbox-row">
+                <input type="checkbox" id="filter-fractional" name="fractionalOnly">
+                <label for="filter-fractional">Fractional Only</label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+            </form>
+          </search>
+
+          <div id="map" aria-label="Interactive Land Parcel Map"></div>
+
+          <div class="map-legend">
+            <span><i class="legend-dot" style="background:#15803d;"></i>Clean Title (Escrow/Transfer Ready)</span>
+            <span><i class="legend-dot" style="background:#4338ca;"></i>Fractionalized SM-REIT Pool</span>
+            <span><i class="legend-dot" style="background:#b91c1c;"></i>Encumbered / Mortgage Lien Locked</span>
+          </div>
+
+          <div class="parcel-strip" id="parcel-cards-container" aria-live="polite"></div>
+        </div>
+
+        <!-- Right Column: Selected Parcel Dossier -->
+        <aside class="card" id="parcel-dossier" aria-live="polite">
+          <div class="card-header">
+            <h2>Land Parcel Dossier</h2>
+            <span class="badge badge-clean" id="dossier-status-badge">Select a parcel</span>
+          </div>
+          <div id="dossier-content">
+            <p class="hint">Click any boundary polygon on the map or a parcel card below it to inspect its token metadata, INR valuation, Circle Rate compliance, SHA-256 title deeds, and fractional cap table.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- PANEL 2: Fractional Exchange & Portfolio -->
+    <section id="panel-fractional" class="tab-panel" role="tabpanel" aria-labelledby="tab-fractional" hidden>
+      <div class="card">
+        <div class="card-header">
+          <h2>My Fractional Real Estate Portfolio &amp; Rental Yield (INR)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-portfolio-btn">Refresh Portfolio</button>
+        </div>
+        <div id="portfolio-summary">
+          <p class="hint">Sign in to view your fractional property holdings, ownership percentage, and monthly passive rental yield in INR.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Live Fractional INR Order Book</h2>
+          <span class="badge badge-fractional">Instant Liquidity Pool</span>
+        </div>
+        <div id="fractional-market-list" class="parcel-strip"></div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: Smart Escrow & Stamp Duty -->
+    <section id="panel-escrow" class="tab-panel" role="tabpanel" aria-labelledby="tab-escrow" hidden>
+      <div class="registry-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>State-Wise Indian Stamp Duty, Registration &amp; 1% TDS Calculator</h2>
+          </div>
+          <form id="stamp-duty-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="sd-state">State / UT</label>
+                <select id="sd-state" name="stateCode" required>
+                  <option value="MH">Maharashtra (6% M / 5% F + 1% Reg capped ₹30k)</option>
+                  <option value="DL">Delhi NCT (6% M / 4% F + 1% Reg)</option>
+                  <option value="KA">Karnataka (5% + 1% Reg)</option>
+                  <option value="TN">Tamil Nadu (7% + 2% Reg)</option>
+                  <option value="TG">Telangana (4% + 0.5% Reg)</option>
+                  <option value="WB">West Bengal (6% + 1% Reg)</option>
+                  <option value="GJ">Gujarat (4.9% M / 3.9% F + 1% Reg)</option>
+                  <option value="UP">Uttar Pradesh (7% M / 6% F + 1% Reg)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sd-price">Consideration Value (INR ₹)</label>
+                <span class="hint" id="sd-price-hint">TDS 1% (Sec 194-IA) applies at ≥ ₹50,00,000</span>
+                <input type="number" id="sd-price" name="considerationInr" min="100000" step="50000" value="15000000" required aria-describedby="sd-price-hint" data-error="sd-price-err">
+                <div id="sd-price-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Enter a consideration value of at least ₹1,00,000.</div>
+              </div>
+              <div class="field">
+                <label for="sd-circle">Ready Reckoner / Circle Total (INR ₹)</label>
+                <input type="number" id="sd-circle" name="circleRateTotalInr" min="0" step="50000" value="12000000">
+              </div>
+              <div class="field">
+                <label for="sd-gender">Primary Buyer Category</label>
+                <select id="sd-gender" name="buyerGender">
+                  <option value="male">Standard / Male Buyer</option>
+                  <option value="female">Female Buyer (State Rebate Applied)</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Calculate Statutory INR Charges</button>
+          </form>
+          <div id="stamp-duty-output" style="margin-block-start:1rem;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Active &amp; Settled Smart Escrow Deals</h2>
+            <button type="button" class="btn btn-secondary btn-sm" id="refresh-escrows-btn">Refresh</button>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="escrow-table-caption" class="table-wrapper">
+            <table>
+              <caption id="escrow-table-caption" class="visually-hidden">Smart Escrow Property Transactions</caption>
+              <thead>
+                <tr>
+                  <th>Deal</th>
+                  <th>Parcel</th>
+                  <th>Buyer</th>
+                  <th>Price (₹)</th>
+                  <th>Duties + TDS (₹)</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="escrow-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: AI Valuation & EMI -->
+    <section id="panel-valuation" class="tab-panel" role="tabpanel" aria-labelledby="tab-valuation" hidden>
+      <div class="registry-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2>AI-Powered Indian Property Valuation &amp; EMI Simulator (INR)</h2>
+          </div>
+          <form id="valuation-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="val-city">City / Metro</label>
+                <select id="val-city" name="city">
+                  <option value="Mumbai">Mumbai</option>
+                  <option value="New Delhi">New Delhi</option>
+                  <option value="Bengaluru">Bengaluru</option>
+                  <option value="Hyderabad">Hyderabad</option>
+                  <option value="Chennai">Chennai</option>
+                  <option value="Kolkata">Kolkata</option>
+                  <option value="Pune">Pune</option>
+                  <option value="Ahmedabad">Ahmedabad</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="val-area">Plot Area (Sq. Ft.)</label>
+                <input type="number" id="val-area" name="areaSqFt" min="100" step="50" value="3000" required data-error="val-area-err">
+                <div id="val-area-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Area must be at least 100 sq. ft.</div>
+              </div>
+              <div class="field">
+                <label for="val-factor">Locality Prime Score (1–10)</label>
+                <input type="number" id="val-factor" name="locationFactor" min="1" max="10" value="8" required data-error="val-factor-err">
+                <div id="val-factor-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Score must be between 1 and 10.</div>
+              </div>
+              <div class="field">
+                <label for="val-zone">Land Use Zoning</label>
+                <select id="val-zone" name="zoneType">
+                  <option value="Commercial Grade-A">Commercial Grade-A</option>
+                  <option value="IT / Commercial">IT / Commercial</option>
+                  <option value="SEZ / Fintech Hub">SEZ / Fintech Hub</option>
+                  <option value="Mixed Retail">Mixed Retail</option>
+                  <option value="Residential">Residential</option>
+                  <option value="Agricultural">Agricultural</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="val-road">Frontage Road Width (ft)</label>
+                <input type="number" id="val-road" name="roadWidthFt" min="10" max="200" value="80">
+              </div>
+              <div class="field">
+                <label for="val-fsi">Permissible FSI / FAR</label>
+                <input type="number" id="val-fsi" name="fsi" min="0.5" max="8" step="0.25" value="3.0">
+              </div>
+              <div class="field">
+                <label for="val-loan-pct">Home Loan LTV (%)</label>
+                <input type="number" id="val-loan-pct" name="loanPercent" min="0" max="90" value="75">
+              </div>
+              <div class="field">
+                <label for="val-rate">Interest Rate (% p.a.)</label>
+                <input type="number" id="val-rate" name="interestRatePct" min="5" max="18" step="0.1" value="8.5">
+              </div>
+              <div class="field">
+                <label for="val-tenure">Loan Tenure (Years)</label>
+                <input type="number" id="val-tenure" name="tenureYears" min="1" max="30" value="15">
+              </div>
+            </div>
+
+            <div class="btn-group" style="margin-block-end:1rem;">
+              <label class="checkbox-row"><input type="checkbox" id="val-metro" checked> Near Metro / Expressway</label>
+              <label class="checkbox-row"><input type="checkbox" id="val-rera" checked> RERA Approved</label>
+              <label class="checkbox-row"><input type="checkbox" id="val-corner"> Corner Plot</label>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Run AI Valuation &amp; EMI Forecast (₹)</button>
+          </form>
+        </div>
+
+        <div class="card" id="valuation-output">
+          <div class="card-header">
+            <h2>Valuation Report &amp; Indian Unit Conversions</h2>
+          </div>
+          <p class="hint">Submit the parameters on the left to generate a multi-factor INR valuation, 5-year appreciation forecast, rental yield, and monthly EMI breakdown.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 5: Cryptographic Ledger Explorer -->
+    <section id="panel-ledger" class="tab-panel" role="tabpanel" aria-labelledby="tab-ledger" hidden>
+      <div class="card">
+        <div class="card-header">
+          <h2>Immutable SHA-256 Merkle Block Ledger</h2>
+          <div class="btn-group">
+            <select id="ledger-filter" aria-label="Filter transactions by type" style="inline-size:auto;">
+              <option value="ALL">All Actions</option>
+              <option value="MINT">Mint NFT</option>
+              <option value="TRANSFER">Direct Transfer</option>
+              <option value="ESCROW_INIT">Escrow Init</option>
+              <option value="ESCROW_FUND">Escrow Fund</option>
+              <option value="ESCROW_SETTLE">Escrow Settle</option>
+              <option value="FRACTIONALIZE">Fractionalize</option>
+              <option value="FRACTIONAL_TRADE">Fractional Trade</option>
+              <option value="ENCUMBRANCE_LOCK">Lien Lock</option>
+              <option value="ENCUMBRANCE_CLEAR">Lien Clear</option>
+              <option value="DOCUMENT_ANCHOR">Document Anchor</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="verify-chain-btn">Verify Full SHA-256 Chain</button>
+          </div>
+        </div>
+        <div id="chain-verify-banner"></div>
+        <div tabindex="0" role="region" aria-labelledby="ledger-table-caption" class="table-wrapper">
+          <table>
+            <caption id="ledger-table-caption" class="visually-hidden">Blockchain Ledger Blocks</caption>
+            <thead>
+              <tr>
+                <th>Block #</th>
+                <th>Action</th>
+                <th>Parcel</th>
+                <th>Amount (₹)</th>
+                <th>Actor Wallet</th>
+                <th>Tx Hash</th>
+                <th>Gas Fee (₹)</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 6: Registrar Mint Console (Admin only) -->
+    <section id="panel-mint" class="tab-panel" role="tabpanel" aria-labelledby="tab-mint" hidden>
+      <div class="card">
+        <div class="card-header">
+          <h2>Sub-Registrar Console: Mint Tokenized Land Parcel NFT (INR)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="draw-polygon-toggle">Draw 4-Point Boundary on Map</button>
+        </div>
+        <div id="polygon-draw-status" class="alert-box alert-info" hidden>
+          Click 4 corners on the Registry Map to capture a custom parcel polygon, or submit coordinates directly below.
+        </div>
+        <form id="mint-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="mint-name">Parcel Name</label>
+              <input type="text" id="mint-name" required placeholder="e.g. Bandra Kurla FinTech Plot" data-error="mint-name-err">
+              <div id="mint-name-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Parcel name is required.</div>
+            </div>
+            <div class="field">
+              <label for="mint-survey">Survey / CTS Number</label>
+              <input type="text" id="mint-survey" required placeholder="e.g. CTS-2041/MH-BKC" data-error="mint-survey-err">
+              <div id="mint-survey-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Survey number is required.</div>
+            </div>
+            <div class="field">
+              <label for="mint-city">City</label>
+              <input type="text" id="mint-city" required placeholder="e.g. Mumbai" value="Mumbai">
+            </div>
+            <div class="field">
+              <label for="mint-state">State Code</label>
+              <select id="mint-state" required>
+                <option value="MH">Maharashtra (MH)</option>
+                <option value="DL">Delhi NCT (DL)</option>
+                <option value="KA">Karnataka (KA)</option>
+                <option value="TN">Tamil Nadu (TN)</option>
+                <option value="TG">Telangana (TG)</option>
+                <option value="WB">West Bengal (WB)</option>
+                <option value="GJ">Gujarat (GJ)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="mint-location">Full Street Address / Locality</label>
+              <input type="text" id="mint-location" required placeholder="e.g. G Block, BKC, Mumbai">
+            </div>
+            <div class="field">
+              <label for="mint-lat">Latitude</label>
+              <input type="number" id="mint-lat" step="0.0001" required value="19.0652">
+            </div>
+            <div class="field">
+              <label for="mint-lng">Longitude</label>
+              <input type="number" id="mint-lng" step="0.0001" required value="72.8685">
+            </div>
+            <div class="field">
+              <label for="mint-area">Area (Sq. Ft.)</label>
+              <input type="number" id="mint-area" min="100" required value="4000">
+            </div>
+            <div class="field">
+              <label for="mint-circle">Circle Rate (₹ / Sq. Ft.)</label>
+              <input type="number" id="mint-circle" min="500" required value="32000">
+            </div>
+            <div class="field">
+              <label for="mint-market">Market Valuation (INR ₹)</label>
+              <input type="number" id="mint-market" min="100000" required value="160000000">
+            </div>
+            <div class="field">
+              <label for="mint-zone">Zone Type</label>
+              <select id="mint-zone">
+                <option value="Commercial Grade-A">Commercial Grade-A</option>
+                <option value="IT / Commercial">IT / Commercial</option>
+                <option value="Residential + Retail">Residential + Retail</option>
+                <option value="Residential">Residential</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="mint-rera">RERA ID (Optional)</label>
+              <input type="text" id="mint-rera" placeholder="e.g. P51900099112">
+            </div>
+            <div class="field">
+              <label for="mint-owner-wallet">Owner Wallet Address (0x...)</label>
+              <span class="hint">42-char EVM address (default: Aarav Mehta)</span>
+              <input type="text" id="mint-owner-wallet" required pattern="^0x[a-fA-F0-9]{40}$" value="0x22d491Bde2303f2f43325b2108D26f1eAbA1e32b" data-error="mint-wallet-err">
+              <div id="mint-wallet-err" class="error-msg"><span role="img" aria-label="Error">❌</span> Enter a valid 42-character 0x wallet address.</div>
+            </div>
+            <div class="field">
+              <label for="mint-owner-name">Owner Full Name</label>
+              <input type="text" id="mint-owner-name" required value="Aarav Mehta" autocomplete="name">
+            </div>
+            <div class="field">
+              <label for="mint-owner-email">Owner Email</label>
+              <input type="email" id="mint-owner-email" required value="aarav.mehta@investor.in" autocomplete="email">
+            </div>
+            <div class="field">
+              <label for="mint-owner-phone">Owner Phone</label>
+              <input type="tel" id="mint-owner-phone" required value="+91-9811133445" autocomplete="tel">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="mint-submit-btn">Mint Land Parcel NFT on Ledger</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    BhoomiChain India (RealEstateChain v2.0) — All valuations, stamp duties, fractional shares, and settlements strictly denominated in Indian Rupees (INR ₹).
+  </footer>
+
+  <!-- NATIVE MODAL DIALOGS (closedby="any", showModal(), single h1) -->
+
+  <!-- 1. Sign In / Register Dialog -->
+  <dialog id="auth-dialog" closedby="any" aria-labelledby="auth-dialog-title">
+    <div class="dialog-head">
+      <h1 id="auth-dialog-title">Account Access &amp; Role Switcher</h1>
+      <button type="button" class="btn btn-secondary btn-sm" id="close-auth-dialog">Close</button>
+    </div>
+    <div class="dialog-body">
+      <p class="hint">Quick-fill a pre-seeded Indian registry role or sign up as a new Citizen/Investor (starts with ₹1,00,00,000 wallet balance).</p>
+      <div class="btn-group" style="margin-block:0.75rem;">
+        <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-user="admin" data-pass="adminpass">Registrar Admin</button>
+        <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-user="verifier" data-pass="verifypass">Legal / Bank Verifier</button>
+        <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-user="user" data-pass="userpass">Investor (Aarav)</button>
+        <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-user="priya" data-pass="priyapass">Owner (Priya)</button>
+      </div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" name="username" autocomplete="username" autocorrect="off" autocapitalize="none" spellcheck="false" required autofocus>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" style="inline-size:100%;">Sign In</button>
+      </form>
+
+      <details style="margin-block-start:1rem;">
+        <summary style="cursor:pointer;font-weight:600;color:var(--primary);">Create New Citizen / Investor Account</summary>
+        <form id="register-form" style="margin-block-start:0.8rem;" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="reg-fullname">Full Name</label>
+              <input type="text" id="reg-fullname" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="reg-username">Username</label>
+              <input type="text" id="reg-username" autocomplete="username" autocorrect="off" autocapitalize="none" required>
+            </div>
+            <div class="field">
+              <label for="reg-email">Email</label>
+              <input type="email" id="reg-email" autocomplete="email" required>
+            </div>
+            <div class="field">
+              <label for="reg-phone">Phone</label>
+              <input type="tel" id="reg-phone" autocomplete="tel" required placeholder="+91-98...">
+            </div>
+          </div>
+          <div class="field">
+            <label for="reg-password">Password (min 6 chars)</label>
+            <input type="password" id="reg-password" autocomplete="new-password" minlength="6" required>
+          </div>
+          <button type="submit" class="btn btn-primary">Register &amp; Claim ₹1 Cr Wallet</button>
+        </form>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- 2. Top-up INR Wallet Dialog -->
+  <dialog id="topup-dialog" closedby="any" aria-labelledby="topup-dialog-title">
+    <div class="dialog-head">
+      <h1 id="topup-dialog-title">Add INR Funds (UPI / RTGS Simulation)</h1>
+      <button type="button" class="btn btn-secondary btn-sm" id="close-topup-dialog">Close</button>
+    </div>
+    <form id="topup-form">
+      <div class="dialog-body">
+        <div class="field">
+          <label for="topup-amount">Deposit Amount (INR ₹)</label>
+          <span class="hint">Instant RTGS/UPI settlement into your BhoomiChain escrow wallet</span>
+          <input type="number" id="topup-amount" min="1000" max="500000000" step="50000" value="5000000" required autofocus>
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-secondary" id="cancel-topup-btn">Cancel</button>
+        <button type="submit" class="btn btn-primary">Deposit INR</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 3. Dynamic Action Dialog (Transfer / Escrow / Fractional / Encumbrance / Doc Verify / e-Property Card) -->
+  <dialog id="action-dialog" closedby="any" aria-labelledby="action-dialog-title">
+    <div class="dialog-head">
+      <h1 id="action-dialog-title">Action</h1>
+      <button type="button" class="btn btn-secondary btn-sm no-print" id="close-action-dialog">Close</button>
+    </div>
+    <div class="dialog-body" id="action-dialog-body"></div>
+  </dialog>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/web3@latest/dist/web3.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
